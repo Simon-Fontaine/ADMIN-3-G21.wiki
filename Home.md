@@ -1,1 +1,1 @@
-Welcome to the SECU-RESEAUX-G21 wiki!
+Welcome to the ADMIN-3-G21 wiki!
