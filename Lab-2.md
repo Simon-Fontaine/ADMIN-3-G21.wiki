@@ -1,30 +1,42 @@
-### Scope and Overview
+**Group:** 21
 
-This document captures the current environment and provides procedures to deploy, operate, and troubleshoot:
+**Contributors:** FONTAINE Simon, PATUREAU Bastien, DELIME Thibault, HAUSMAN Pierre-Alexandre
 
-- Two-node Proxmox cluster.
-- Dedicated interfaces for management, VM migration, and SAN storage.
-- pfSense firewall protecting VM networks.
-- Jump host access from the management network.
+**Last Updated:** 3 November 2025
 
+***
 
-### Topology Summary
+## Scope and Overview
 
-- Two Proxmox hypervisors in a cluster: hyps2101 and hyps2102.
+This document describes the current lab environment and provides procedures for deploying, operating, and troubleshooting the core infrastructure:
+
+- Two-node Proxmox cluster deployment
+- Dedicated interfaces for management, VM migration, and SAN storage
+- pfSense firewall protecting VM networks
+- Jump host access from the management network
+
+***
+
+## Topology Summary
+
+Our setup consists of:
+
+- Two Proxmox hypervisors in cluster (**hyps2101**, **hyps2102**)
 - Segmented networks:
-    - StuMgm: management and admin access.
-    - StuMig: live migration and cluster traffic tuning.
-    - StuSAN: storage backend for VM disks.
-    - VMStuNet: VM network behind pfSense.
-- pfSense firewall provides segmentation and policy enforcement for VMs.
-- Jump host on the management network for controlled access.
+    - **StuMgm:** management and administrator access
+    - **StuMig:** dedicated for VM live migration and cluster traffic
+    - **StuSAN:** storage backend for VM disks
+    - **VMStuNet:** VM network, segmented and firewalled by pfSense
+- pfSense firewall to enforce network policies for VMs
+- Jump host accessible on the management network
 
-![network diagramme](https://github.com/Simon-Fontaine/ADMIN-3-G21/blob/main/network.png)
+<img width="772" height="406" alt="network diagramme" src="https://github.com/Simon-Fontaine/ADMIN-3-G21/blob/main/network.png" />
 
+***
 
-### Addressing Plan
+## Addressing Plan
 
-#### StuMgm
+### StuMgm Network
 
 | Appliance | IP |
 | :-- | :-- |
@@ -33,25 +45,21 @@ This document captures the current environment and provides procedures to deploy
 | fwns2101 | 172.31.80.221 |
 | jmps0001 | 172.31.80.151 |
 
-
-#### StuMig
+### StuMig Network
 
 | Appliance | IP |
 | :-- | :-- |
 | hyps2101 | 10.250.1.21 |
 | hyps2102 | 10.250.1.121 |
 
-
-#### VMStuNet
+### VMStuNet Network
 
 | Appliance | IP |
 | :-- | :-- |
 | zucchini | dhcp |
 | mango | dhcp |
 
-
-
-#### StuSAN
+### StuSAN Network
 
 | Appliance | IP |
 | :-- | :-- |
@@ -59,38 +67,50 @@ This document captures the current environment and provides procedures to deploy
 | hyps2102 | 10.250.0.121 |
 | SAN | 10.250.0.205 |
 
+***
 
-### Roles and Naming
+## Roles and Naming
 
-- hyps2101, hyps2102: Proxmox VE nodes.
-- fwns2101: pfSense firewall for VM networks.
-- jmps0001: jump host for administrative access from StuMgm.
-- zucchini, mango: example VMs on VMStuNet.
+- **hyps2101**, **hyps2102**: Proxmox VE nodes
+- **fwns2101**: pfSense firewall for VM networks
+- **jmps0001**: jump host for administrative access
+- **zucchini**, **mango**: example VMs hosted on VMStuNet
 
-### Proxmox Cluster Procedures
+***
 
-#### Create the Cluster
+## Proxmox Cluster Procedures
 
- - Datacenter > Cluster > Create cluster > copy all the credentials > go to second Hyp and use the credentials to join the cluster
+### Cluster Creation
 
+To form the Proxmox cluster:
 
-#### Set Dedicated Migration Network
+1. On first node:  
+   - Navigate to **Datacenter > Cluster > Create cluster**
+   - Save generated credentials
 
-- Datacenter > Options > Migration Settings:
-    - Type: Secure.
-    - Network: 10.250.1.0/24.
-- Node > System > Network: confirm vmbr1 IPs.
+2. On second node:  
+   - Use saved credentials to **join** the cluster
 
-### Storage (SAN) Procedures
+### Dedicated Migration Network Setup
 
+- Go to **Datacenter > Options > Migration Settings**
+  - Set **Type:** Secure
+  - Set **Network:** 10.250.1.0/24
 
-Proxmox storage configuration:
+- On each node (**Node > System > Network**), verify **vmbr1** IPs for migration traffic
 
-- Datacenter > Storage > Add > iSCSI:
-    - Portal: 10.250.0.205.
-    - Nodes: both.
-- Datacenter > Storage > Add > LVM:
-    - Base storage: the iSCSI LUN VG.
-    - pool name: vmdata.
-    - Content: Disk image, Container.
+***
+
+## Storage (SAN) Configuration Procedures
+
+To provision shared storage for VMs:
+
+- **Datacenter > Storage > Add > iSCSI**
+  - **Portal:** 10.250.0.205
+  - **Nodes:** Select both (hyps2101, hyps2102)
+
+- **Datacenter > Storage > Add > LVM**
+  - **Base storage:** iSCSI LUN volume group
+  - **Pool name:** vmdata
+  - **Content:** Disk image, Container
 
