@@ -107,5 +107,5 @@ The setup includes:
   - Configure NTP settings
   - Set a password complexity policy
   - Allow RDP connections for all members of the "students" group
-<img width="1980" height="1080" alt="Screenshot_2025-11-10_at_15 03 00" src="https://github.com/user-attachments/assets/dec9a5b7-5f1a-4077-998f-3e59839f10bb" />
+<img alt="Screenshot_2025-11-10_at_15 03 00" src="https://github.com/user-attachments/assets/dec9a5b7-5f1a-4077-998f-3e59839f10bb" />
 
