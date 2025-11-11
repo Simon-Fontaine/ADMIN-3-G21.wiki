@@ -109,3 +109,123 @@ The setup includes:
   - Allow RDP connections for all members of the "students" group
 <img alt="Screenshot_2025-11-10_at_15 03 00" src="https://github.com/user-attachments/assets/dec9a5b7-5f1a-4077-998f-3e59839f10bb" />
 
+***
+
+## Questions and Answers
+
+### 1. What does the acronym "fsmo" stand for in this course? Briefly explain the associated concept.
+
+**FSMO** stands for **Flexible Single Master Operations** (also called "operation masters").
+
+**What it means:**
+
+In Active Directory (AD), most changes can be made on any domain controller (DC) - a server that manages the domain. This is called "multi-master replication," meaning multiple servers can make changes.
+
+However, some special tasks must be done by only ONE server at a time to avoid conflicts. These special tasks are called FSMO roles.
+
+**There are 5 FSMO roles:**
+
+**For the entire forest** (a forest = a collection of domains):
+
+- **Schema Master**: The only server allowed to change the AD structure (what types of objects exist)
+- **Domain Naming Master**: The only server allowed to add or remove domains
+
+**For each domain** (a domain = a group of computers and users):
+
+- **RID Master**: Gives out unique ID numbers so each user/computer has a unique identifier
+- **PDC Emulator**: Handles password changes, keeps time synchronized, and manages Group Policies
+- **Infrastructure Master**: Updates information about objects from other domains
+
+**Think of it like:** In a company, most decisions can be made by any manager (multi-master), but some critical decisions (like hiring/firing or changing the budget) need approval from a specific executive (FSMO role).
+
+***
+
+### 2. What is a GPO? What is it for?
+
+**GPO** stands for **Group Policy Object**.
+
+A GPO is like a set of rules that automatically applies settings to computers and users in your domain.
+
+**What it's used for:**
+
+- **Security settings**: Force strong passwords, lock accounts after failed login attempts
+- **System configuration**: Set the time server (NTP), configure regional settings, set up printers
+- **User experience**: Control desktop wallpapers, map network drives, install software
+- **Access control**: Allow or block remote desktop access (RDP)
+
+**Example:** Instead of manually configuring 100 computers to have the same password policy, you create one GPO that applies to all of them automatically.
+
+**How it works:**
+
+GPOs are applied to different levels:
+
+- **Site**: Physical network locations
+- **Domain**: Your entire domain
+- **OU (Organizational Unit)**: Specific groups like "students" or "computers"
+
+This allows you to apply different rules to different groups of users or computers.
+
+***
+
+### 3. In User Groups, what is the difference between a Security Group and a Distribution Group? What are the possible scopes of a Security Group and what does each scope mean?
+
+#### Security Groups vs Distribution Groups
+
+**Security Groups:**
+
+- Used to give permissions (like access to folders, printers, or RDP)
+- Can also be used for email distribution
+- **Example**: Create a "Students" security group and give it access to a shared folder
+
+**Distribution Groups:**
+
+- Only used for sending emails to multiple people at once
+- Cannot be used to give permissions
+- Only useful if you have an email server (like Microsoft Exchange)
+
+**In most cases, you'll use Security Groups.**
+
+***
+
+#### Security Group Scopes
+
+There are 3 types of Security Groups, each with different rules:
+
+**1. Domain Local Group (DLG)**
+
+- **Contains**: Users and groups from anywhere in the forest
+- **Gives access to**: Resources only in its own domain
+- **Best for**: Giving permissions to local resources like shared folders
+- **Example**: "Printer_Users_DLG" group that gives access to a printer in your domain
+
+**2. Global Group (GG)**
+
+- **Contains**: Users and groups from its own domain only
+- **Gives access to**: Resources in all domains
+- **Best for**: Grouping users with similar roles (like "Students" or "Teachers")
+- **Example**: "Students_GG" group containing all student users
+
+**3. Universal Group**
+
+- **Contains**: Users and groups from all domains
+- **Gives access to**: Resources in all domains
+- **Downside**: Uses more network resources (replication traffic), so use sparingly
+- **Best for**: Groups that need to work across multiple domains
+
+***
+
+#### Simple Best Practice: A-G-DL-P Rule
+
+A common approach is:
+
+1. **A**ccounts (Users) -> go into -> **G**lobal Groups
+2. **G**lobal Groups -> go into -> **D**omain **L**ocal Groups
+3. **D**omain **L**ocal Groups -> get **P**ermissions on resources
+
+**Example:**
+
+- Put student users -> in "Students_GG" (Global Group)
+- Put "Students_GG" -> in "SharedFolder_Access_DLG" (Domain Local Group)
+- Give "SharedFolder_Access_DLG" -> permission to access the shared folder
+
+This makes management easier, especially in multi-domain environments.
