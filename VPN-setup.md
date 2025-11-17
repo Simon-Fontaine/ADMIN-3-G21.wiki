@@ -1,65 +1,121 @@
-First we need to create a CA to sign the server and the client certs:
-system -> certificates -> Authorities -> +Add
- - give it a descriptive name (eg openvpn)
- - give a common name (eg openvpn-ca)
- - choose the correct country code (BE)
+### Overview
 
-Next will create a server certs:
-system -> certificates -> certificates -> +Add/sign (there are already a GUI default cert, it's for https do not touch it)
- - give it a descriptive name
- - use the previously create certificat authorities
- - give it a common name (eg openvpn.local)
- - choose server certificates for certificates type
- - give it a alternative names (eg openvpn.local)
+This guide sets up a Remote Access OpenVPN server on pfSense using SSL/TLS plus username/password with the local user database, including CA/cert creation, CRL, server setup, firewall rules, client export, and client profile edits tailored to the GID scheme.
 
-Next will create a revokation list:
-system -> certificates -> revokation -> +Add (choose your previously create CA)
- - give it a descriptive name (eg openvpn-crl)
 
-Next will create the user:
-system -> user manager -> +Add
- - give it a name
- - give it a strong password (you can setup a weak password first, then change it when the vpn work, MINIMUM 20 CHAR !!!)
- - check `create a user cert`
- - give it a descriptive name (eg openvpn-user-cert)
- - choose previously create CA
 
-Next will install a package to export the user cert:
-system -> package maneger -> available packages -> search for openvpn-client-export and install it
+### Create a Certificate Authority
 
-Next will create the server
-vpn -> openvpn -> +Add
- - give it a descriptive name
- - change server mode to : `Remote access - (SSL/TLSS + User auth)
- - choose the correct peer certificat authorities
- - choose the correct revokation list
- - choose the correct server certificat (not the GUI default or the user one)
- - For the `IPv4 Tunnel subnet` : `192.168.2*GID*.0/24`
- - give it 2 `IPv4 Local network(s)` : `172.31.0.0/16, 10.*GID*.0.0/24`
- - concurrent connection : choose what you want
- - allow duplicate connection (no need to specify duplicate connection limit)
+Path: System → Certificates → Authorities → +Add.
 
-Next will setup the firewall rule:
+- Descriptive name: openvpn.
+- Common Name: openvpn-ca.
+- Country Code: BE.
+
+
+### Create the Server Certificate
+
+Path: System → Certificates → Certificates → +Add/Sign (do not edit the GUI default HTTPS cert).
+
+- Descriptive name: OpenVPN-Server.
+- Certificate authority: previously created openvpn-ca.
+- Common Name: openvpn.local.
+- Type: Server Certificate.
+- Subject Alternative Names: openvpn.local.
+
+
+### Create a Revocation List (CRL)
+
+Path: System → Certificates → Revocation → +Add.
+
+- Certificate Authority: openvpn-ca.
+- Descriptive name: openvpn-crl.
+
+
+### Create the VPN User
+
+Path: System → User Manager → +Add.
+
+- Username: your user’s name.
+- Password: strong secret; minimum 20 characters as per project policy (you may set a temporary weak password for initial tests, then change).
+- Check “Create a user certificate”.
+    - Descriptive name: openvpn-user-cert.
+    - CA: openvpn-ca.
+
+
+### Install Client Export Utility
+
+Path: System → Package Manager → Available Packages → search “openvpn-client-export” → Install.
+
+- Provides platform-specific and inline .ovpn exports for created users.
+
+
+### Create the OpenVPN Server
+
+Path: VPN → OpenVPN → Servers → +Add.
+
+- Description: OpenVPN-RA-SSL-UserAuth.
+- Server mode: Remote Access (SSL/TLS + User Auth).
+- Peer Certificate Authority: openvpn-ca.
+- Certificate Revocation List: openvpn-crl.
+- Server Certificate: OpenVPN-Server (not GUI default, not user cert).
+- Protocol/Port: UDP/1194 or your policy; later, client file will point to port 119GID.
+- IPv4 Tunnel Network: 192.168.2GID.0/24.
+- IPv4 Local network(s): 172.31.0.0/16, 10.GID.0.0/24.
+- Concurrent connections: as needed.
+- Allow duplicate connections: enabled.
+
+
+### Configure Minimum Firewall Rules
+
 <img width="1284" height="185" alt="image" src="https://github.com/user-attachments/assets/20f998a7-2b6a-4e8d-b25b-ce9b90850ad7" />
 !!! TO ACCESS THE VPN FROM EPHEC CONNECTION WE NEED TO DISABLE THE `Block private networks and loopback addresses` AND `Block bogon networks` IN THE WAN INTERFACE !!!
 <img width="1287" height="260" alt="image" src="https://github.com/user-attachments/assets/9a6b6e51-2163-4849-9613-714a6d15e103" />
 Your rule could be more strict, this is the minimum, you can setup better one( OPT2 is the first VLAN, OPT3 is the second one)
-
-Now we can export the user cert:
-vpn -> openvpn -> client export
-if all work, you should have a user in the bottom of the page
-export the first option (Inline-configuration, most clients)(we need to change some options in this file)
-
-Change remote ip in the .ovpn file:
-open the file, in the first section find the `remote 172.31.90.*GID* 1194 udp4` line change it to `remote 193.190.65.82 119*GID* udp4`
-
-Last we need to change the default gateway of the proxmox hyp to access it from the vpn:
-Go to yout first hyp -> Network -> vmbr0 and change the gateway from `172.31.80.254` to `172.31.80.2*GID*`
-
-For the dumies download openvpn connect and import the ovpn file
-For the choosen ONE refer to your dsitro to import the ovpn file (don't forget to use this connection only for ressources on this connection in the routes)
+  
+  
+- OpenVPN tab: allow traffic from OpenVPN net to required internal VLANs (OPT2, OPT3, etc.) per least privilege
+- WAN tab: allow inbound UDP to the chosen port
+- EPHEC access note: to permit VPN access from EPHEC, disable “Block private networks and loopback addresses” and “Block bogon networks” on the WAN interface as required by that upstream environment; re-enable if not needed later for security hygiene.
 
 
----  
+### Export User Configuration
 
-if you are very bad, here a tuto with lot a screenshot, this tuto is old and outdated for some options double check here the option : https://rdr-it.com/pfsense-configuration-dun-vpn-client-a-site-avec-openvpn/
+Path: VPN → OpenVPN → Client Export.
+
+- If setup is correct, the user appears at the bottom of the page.
+- Export “Inline configuration (most clients)” for simplicity; this bundles keys and certs in one .ovpn file.
+
+
+### Edit Client Profile Remote Line
+
+- Open the exported .ovpn file.
+- Find: remote 172.31.90.GID 1194 udp4.
+- Change to: remote 193.190.65.82 119GID udp4 (matches your public IP and per-group port).
+
+
+### Proxmox Hypervisor Default Gateway Change
+
+- On the first hypervisor: Node → Network → vmbr0.
+- Change gateway from 172.31.80.254 to 172.31.80.2GID to ensure return reachability over the VPN path.
+
+
+### Client Usage Notes
+
+- For the Dummies: Install OpenVPN Connect and import the edited .ovpn file; connect and verify access only to defined resources.
+- For the Chosen one: Use your distro’s OpenVPN client; ensure split routing so the VPN is used only for resources on this connection per your routes and not as a full-tunnel.
+
+
+
+
+### Troubleshooting
+
+- If users can connect but cannot reach LAN, verify:
+    - Server “IPv4 Local network(s)” includes all required subnets.
+    - OpenVPN tab rules allow inter-VLAN traffic as intended; add interface assignments for granular policies.
+    - No tunnel/local subnet overlaps; verify routes on clients and the Proxmox gateway adjustment is correct.
+
+
+### Reference Notes
+
+if you are very bad, here a tuto with lot a screenshot, this tuto is old and outdated for some options double check here the option : [https://rdr-it.com/pfsense-configuration-dun-vpn-client-a-site-avec-openvpn/](https://rdr-it.com/pfsense-configuration-dun-vpn-client-a-site-avec-openvpn/)
