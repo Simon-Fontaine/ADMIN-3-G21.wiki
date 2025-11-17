@@ -58,3 +58,8 @@ Go to yout first hyp -> Network -> vmbr0 and change the gateway from `172.31.80.
 
 For the dumies download openvpn connect and import the ovpn file
 For the choosen ONE refer to your dsitro to import the ovpn file (don't forget to use this connection only for ressources on this connection in the routes)
+
+
+---  
+
+if you are very bad, here a tut with lot a screenshot, this tuto is old and outdated for some options double check here the option : https://rdr-it.com/pfsense-configuration-dun-vpn-client-a-site-avec-openvpn/
