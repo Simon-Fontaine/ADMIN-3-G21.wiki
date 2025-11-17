@@ -62,4 +62,4 @@ For the choosen ONE refer to your dsitro to import the ovpn file (don't forget t
 
 ---  
 
-if you are very bad, here a tut with lot a screenshot, this tuto is old and outdated for some options double check here the option : https://rdr-it.com/pfsense-configuration-dun-vpn-client-a-site-avec-openvpn/
+if you are very bad, here a tuto with lot a screenshot, this tuto is old and outdated for some options double check here the option : https://rdr-it.com/pfsense-configuration-dun-vpn-client-a-site-avec-openvpn/
