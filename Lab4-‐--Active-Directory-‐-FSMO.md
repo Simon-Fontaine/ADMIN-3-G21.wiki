@@ -1,206 +1,31 @@
-Active Directory – FSMO Roles: Lab Analysis & Expected Results
-Introduction
+# LAB4 : FMSO
 
-This wiki documents the expected observations, explanations, and procedures related to FSMO (Flexible Single Master Operations) roles in an Active Directory environment.
-It is based on a lab where each FSMO role is intentionally made unavailable to observe its impact.
+FSMO roles are specialized "master" functions in Active Directory assigned to specific domain controllers (DCs) to handle critical operations that must remain unique to avoid replication conflicts. In your lab, each role holder DC is shut down to demonstrate real-world failure impacts. There are five roles: two at the forest level (Schema Master, Domain Naming Master) and three per domain (RID Master, PDC Emulator, Infrastructure Master).
 
-The five FSMO roles are:
+## FSMO Basics: Forest vs. Domain
 
-Schema Master
+Standard DCs replicate most data multi-master style, but FSMO ensures single-master control for sensitive tasks like schema changes. By default, the first forest DC holds all roles; your lab requires transferring them to a second DC across two domains. Proper role placement improves redundancy and performance.
 
-Domain Naming Master
+## Schema Master
 
-RID Master
+Forest-wide role: Sole DC authorized to update the AD schema (e.g., adding attributes/classes via ADSI Edit for apps like Exchange). Schema changes replicate from here to all DCs. Lab failure: Schema modifications fail while authentication continues unaffected.
 
-PDC Emulator
+## Domain Naming Master
 
-Infrastructure Master
+Forest-wide role: Manages forest namespace by adding/removing domains or application partitions via Active Directory Domains and Trusts. Ensures domain name uniqueness across the forest. Lab failure: New domain creation fails; existing domains operate normally.
 
-A final failover exercise involves transferring roles to a second Domain Controller.
+## RID Master
 
-1. Lab Observations and Expected Behavior
-## 1.1 Schema Master
-Scenario
+Per-domain role: Allocates Relative ID (RID) pools to DCs for generating unique Security Identifiers (SIDs = domain SID + RID). DCs request new pools when local ones near depletion. Lab failure: User/computer creation succeeds until pools exhaust, then SID errors block new objects.
 
-The Domain Controller holding the Schema Master role is powered off.
-Attempt to add a new attribute to the AD schema using ADSI Edit.
+## PDC Emulator
 
-What you should observe
+Per-domain, most critical role: Acts as time source (Kerberos sync), password change reference (immediate replication priority), NT4 PDC emulator, and handles lockout/auth fallback. Consulted by other DCs for password disputes. Lab failure: Password changes delay or fail propagation; time drifts cause Kerberos issues; lockouts unreliable.
 
-Schema modifications fail.
+## Infrastructure Master
 
-ADSI Edit may show:
+Per-domain role: Updates cross-domain object references (phantoms) using SID/GUID/DN when users/groups move or rename between domains. Prevents stale group memberships in multi-domain setups. Lab failure: References to moved objects outdated (visible via ADSI Edit); less impact if all DCs are Global Catalogs.
 
-"The schema is not loaded"
+## Failure Impacts and Mitigation
 
-"The server is unwilling to process the request"
-
-You cannot commit any changes.
-
-Why this happens
-
-The Schema Master is the only DC allowed to write to the Active Directory schema.
-If it is unavailable, all schema changes are impossible.
-
-Expected conclusions
-
-Schema updates require the Schema Master.
-
-No impact on normal AD operations unless a schema update is needed.
-
-1.2 Domain Naming Master
-Scenario
-
-The Domain Controller with the Domain Naming Master role is powered off.
-Attempt to add a new domain to the forest.
-
-What you should observe
-
-Domain creation fails.
-
-Active Directory Domains and Trusts might show:
-
-“The operation failed”
-
-“The naming master is unavailable”
-
-Why this happens
-
-Only the Domain Naming Master can:
-
-Add domains
-
-Remove domains
-
-Manage cross-domain namespaces
-
-Expected conclusions
-
-No forest-wide domain operations can proceed without the Domain Naming Master.
-
-Existing domains continue working normally.
-
-1.3 RID Master
-Scenario
-
-The DC holding the RID Master role is turned off.
-Attempt to create 10 new users in ADUC.
-
-What you should observe
-
-Some users may be created successfully.
-
-After a moment, user creation fails.
-
-Errors may indicate:
-
-"Windows cannot create the object because the Directory Service was unable to allocate a relative identifier"
-
-Why this happens
-
-The RID Master allocates RID pools used for creating security principals (users, groups, computers).
-
-Once a DC runs out of RIDs, it must contact the RID Master.
-If the RID Master is offline → no new objects can be created.
-
-Expected conclusions
-
-Short outage: no problem (as long as RID pool is not exhausted).
-
-Long outage: new users/groups cannot be created.
-
-1.4 PDC Emulator
-Scenario
-
-Turn off the DC holding the PDC Emulator role.
-Try to change a user’s password and observe replication.
-
-What you should observe
-
-Password changes may fail or be delayed.
-
-Clients using NTLM or older systems cannot authenticate reliably.
-
-Time synchronization warnings may appear.
-
-Why this happens
-
-The PDC Emulator handles:
-
-Password changes (first point of contact)
-
-Account lockouts
-
-Time synchronization (authoritative time source)
-
-Group Policy editing (GPMC relies on PDC)
-
-Expected conclusions
-
-Authentication becomes unstable.
-
-Password updates do not propagate properly.
-
-Kerberos and GP may show inconsistencies.
-
-1.5 Infrastructure Master
-Scenario
-
-The DC holding the Infrastructure Master role is turned off.
-Move an object between two domains and check references via ADSI Edit.
-
-What you should observe
-
-Cross-domain references are not updated.
-
-Some objects may appear with outdated Distinguished Names.
-
-Global Catalog servers might mask the issue if present.
-
-Why this happens
-
-The Infrastructure Master updates cross-domain object references.
-If offline, other domains do not get correct metadata about moved objects.
-
-Expected conclusions
-
-In multi-domain forests, the IM role is essential unless:
-
-All DCs are also Global Catalog servers.
-
-2. FSMO Failover Procedures
-
-Below is a standardized procedure to transfer FSMO roles to another Domain Controller.
-
-2.1 Transfer FSMO Roles Using GUI
-Schema Master
-
-Open Active Directory Schema snap-in.
-
-Right-click Active Directory Schema → Operations Master.
-
-Click Change.
-
-Domain Naming Master
-
-Open Active Directory Domains and Trusts.
-
-Right-click the root node → Operations Master.
-
-Click Change.
-
-RID, PDC Emulator, Infrastructure Master
-
-Open Active Directory Users and Computers (ADUC).
-
-Right-click the domain → Operations Masters.
-
-Change each tab:
-
-RID
-
-PDC
-
-Infrastructure
-
-2.2 Transfer FSMO Roles Using PowerShell
+Schema/Domain Naming: Blocks structural evolution but spares daily ops. RID: Gradual new-object creation halt. PDC: Immediate auth/time/password risks. Infrastructure: Cross-domain reference inconsistencies. Strategies: Deploy 2+ DCs/domain, distribute roles, backup holders, practice transfers/seizes via GUI/PowerShell.
