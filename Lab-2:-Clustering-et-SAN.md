@@ -32,6 +32,8 @@ Our setup consists of:
 
 <img width="772" height="406" alt="network diagramme" src="https://github.com/Simon-Fontaine/ADMIN-3-G21/blob/main/network.png" />
 
+<img width="867" height="644" alt="image" src="https://github.com/user-attachments/assets/80f961ff-7c65-417b-bffc-f5058619fc2e" />
+
 ***
 
 ## Addressing Plan
